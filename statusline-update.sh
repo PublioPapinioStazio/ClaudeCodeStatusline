@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# statusline 1
+# statusline 2
 # Updater of the Claude Code status line (statusline-command.sh, the
 # UserPromptSubmit hook statusline-lastcmd-hook.sh and this file), from the
 # public repository https://github.com/PublioPapinioStazio/ClaudeCodeStatusline
@@ -18,6 +18,10 @@
 #               install the release unpacked in DIR (used by setup.md, i.e.
 #               asked by the user): its own allowed_signers is trusted and
 #               pinned, then the same checks and the same swap as an update
+#   --notify-installed
+#               show "v<N> installed" again, for 30 s from now: setup.md runs
+#               it as its last step, since the one written by --install
+#               expires while the procedure is still going on
 #
 # Nothing is installed before the release is verified: signature of the
 # manifest (ssh-keygen -Y verify, public key pinned by setup.md), SHA-256 of
@@ -449,9 +453,9 @@ hook_context() {
 main() {
   MODE=${1:---hook}
   case $MODE in
-    --hook|--check|--apply|--rollback) ;;
+    --hook|--check|--apply|--rollback|--notify-installed) ;;
     --install) [ -n "${2:-}" ] || { printf 'uso: %s --install CARTELLA\n' "${0##*/}" >&2; return 2; } ;;
-    *) printf 'uso: %s [--hook|--check|--apply|--rollback|--install CARTELLA]\n' "${0##*/}" >&2; return 2 ;;
+    *) printf 'uso: %s [--hook|--check|--apply|--rollback|--install CARTELLA|--notify-installed]\n' "${0##*/}" >&2; return 2 ;;
   esac
 
   local self=${BASH_SOURCE[0]}
@@ -491,6 +495,13 @@ main() {
       lock_wait || { say "Un altro controllo è in corso: riprova tra poco."; return 1; }
       rollback
       return $?
+      ;;
+    --notify-installed)
+      read_installed
+      if [ "$I_VERSION" = 0 ]; then say "Nessuna versione installata."; return 1; fi
+      printf '%s %s\n' "$I_VERSION" "$NOW" > "$STATE_DIR/update.installed" || return 1
+      say "Notifica attiva per 30 secondi: | v$I_VERSION installed"
+      return 0
       ;;
     --install)
       lock_wait || { say "Un altro controllo è in corso: riprova tra poco."; return 1; }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# statusline 1
+# statusline 2
 # UserPromptSubmit hook: records the exact local time the user submitted a
 # prompt, per session. The status line's purple time segment shows this value
 # (time of the LAST command, frozen until the next one) instead of a live clock.

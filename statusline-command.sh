@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# statusline 1
+# statusline 2
 # Claude Code status line: model [effort] | tok:N ctx:% | 5h/7d rate limits + resets | last-command time
 # (+ update notifications: "v<N> installed" for 30 s after an update, "↑v<N>" when one is available)
 # One file for every OS: Git Bash on Windows (statusLine commands on Windows are

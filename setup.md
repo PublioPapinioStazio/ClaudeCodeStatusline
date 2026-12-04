@@ -497,8 +497,16 @@ Criteri di accettazione:
   - i backup creati: `settings.json.bak-*` e `statusline-backup\`;
   - che gli aggiornamenti arrivano da soli. Con `statusline-update.ask` nella cartella di configurazione riceve solo
     la notifica; con `statusline-update.stop` nessun controllo;
-  - quando serve un riavvio della sessione (vedi le Note).
-- Nei primi 30 secondi la statusline mostra `| v<N> installed`: è previsto.
+  - quando serve un riavvio della sessione (vedi le Note);
+  - che per 30 secondi in fondo alla statusline compare `| v<N> installed`.
+- **Ultimo comando, subito prima del resoconto:** rinnova la notifica `| v<N> installed`. Quella scritta al Passo 3
+  è già scaduta, perché dura 30 secondi e la procedura ne richiede di più:
+
+  ```powershell
+  & $bash -c "bash '$cfgU/statusline-update.sh' --notify-installed"
+  ```
+
+  Atteso: `Notifica attiva per 30 secondi: | v<N> installed`.
 
 ## Passo 7. Tornare indietro e disinstallare
 
@@ -566,6 +574,7 @@ Gli script sono **gli stessi file**, byte per byte: nessuna variante per sistema
 
 - **settings.json**: stesse chiavi e stesse regole di merge del Passo 4, con percorso assoluto, es. `"bash /home/<utente>/.claude/statusline-command.sh"` su Linux e WSL o `"bash /Users/<utente>/.claude/statusline-command.sh"` su macOS (stessa cosa per i due hook). Valida il JSON dopo la modifica (`python3 -m json.tool settings.json`, oppure `plutil -lint settings.json` su macOS).
 - **Verifica**: i comandi del Passo 5 vanno eseguiti tali e quali in un terminale, con `CFG` uguale alla config dir; output atteso e criteri di accettazione identici.
+- **Passo 6**: stesso resoconto; l'ultimo comando è `bash "$cfg/statusline-update.sh" --notify-installed`.
 - **Disinstallazione**: ripristina il backup di settings.json (o togli le tre voci), rimuovi i tre script, `statusline-version`, `statusline-allowed-signers`, `statusline-backup/`, `statusline-staging/` e `~/.claude/statusline-state`.
 
 ---
@@ -584,7 +593,7 @@ Gli script sono **gli stessi file**, byte per byte: nessuna variante per sistema
 - **Non modificare i colori**: sono scelti per essere leggibili sia su console nera sia su PowerShell con sfondo blu.
 - Il `find ... -mtime +2 -delete` che pulisce i file di stato vecchi resta l'unico processo esterno oltre ad awk, e costa ~18 ms. È voluto: sta comodamente nel budget.
 - **Updater: file e stato.** Nella cartella di configurazione: `statusline-update.sh`, `statusline-version` (versione e `setup` installati; `skip` = versione tolta con `--rollback`), `statusline-allowed-signers` (chiave pubblica delle release), `statusline-backup/` (versione precedente), `statusline-staging/` (release scaricate in attesa del setup). In `statusline-state/`: `update.last-check`, `update.lock`, `update.available`, `update.installed` e `update.log`, con l'esito dell'ultimo controllo: è il primo posto da guardare se un computer non si aggiorna.
-- **Updater: comandi.** `--check` (controlla e riferisce, non cambia niente), `--apply` (installa ciò che è disponibile), `--rollback` (torna alla versione precedente), `--install <cartella>` (usato dal Passo 3). `--check` e `--apply` ignorano il limite dei 10 minuti e i file `.ask`/`.stop`.
+- **Updater: comandi.** `--check` (controlla e riferisce, non cambia niente), `--apply` (installa ciò che è disponibile), `--rollback` (torna alla versione precedente), `--install <cartella>` (usato dal Passo 3), `--notify-installed` (rimostra `| v<N> installed` per 30 secondi, usato alla fine del Passo 6). `--check` e `--apply` ignorano il limite dei 10 minuti e i file `.ask`/`.stop`.
 - **Updater: rete.** Scarica da `raw.githubusercontent.com` (niente API GitHub, niente limiti per IP). Un proxy si configura con le variabili `HTTPS_PROXY`/`https_proxy`: un proxy impostato solo nelle opzioni di Windows (PAC/WinINET) non viene visto, e lì gli aggiornamenti falliscono in silenzio.
 - **Updater: fiducia.** Un aggiornamento si installa solo se il manifest è firmato con la chiave fissata in `statusline-allowed-signers`. Questa procedura invece, lanciata dall'utente, si fida della chiave che arriva con la release e la fissa: è la regola della fiducia al primo uso.
 - **PowerShell 5.1**: `if` come espressione, l'operatore ternario `?:`, `??` e `-AsHashtable` NON esistono, e `&&`/`||` non sono operatori di catena (`A; if ($?) { B }`). Ogni chiamata è una shell nuova: le modifiche a `$env:PATH` non sopravvivono tra le chiamate, quindi nei test usa sempre il percorso completo di `bash.exe`. Le virgolette doppie dentro un argomento passato a `bash -c` vengono rovinate da PowerShell 5.1: dentro `bash -c "…"` usa solo apici singoli, come nei comandi di questa procedura.

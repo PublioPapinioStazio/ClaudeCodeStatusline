@@ -4,6 +4,12 @@ Una versione per ogni tag `v<N>` del repository. Le versioni segnate **setup** c
 Claude Code (`settings.json`): l'updater non le installa da solo, le annuncia (`↑v<N>`) e si installano scrivendo
 a Claude "aggiornati la statusline".
 
+## 2
+
+- Dopo un'installazione o una riparazione con `install.md`, la notifica `| v<N> installed` compare alla fine
+  della procedura. Prima partiva a metà, quando i file venivano copiati, e i suoi 30 secondi scadevano mentre la
+  procedura era ancora in corso. Nuovo comando dell'updater: `--notify-installed`.
+
 ## 1 — setup
 
 Prima versione pubblicata dal repository.
