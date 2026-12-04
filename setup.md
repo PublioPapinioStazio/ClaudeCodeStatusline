@@ -53,8 +53,15 @@ La statusline si ri-esegue ogni secondo (`refreshInterval: 1` in settings.json),
 pubblico `https://github.com/PublioPapinioStazio/ClaudeCodeStatusline`. Le versioni che cambiano solo gli script si
 installano da sole, dopo la verifica della firma, degli hash e un self-test. Le versioni che cambiano la configurazione
 vengono solo annunciate. Due interruttori, file vuoti che l'utente crea a mano nella cartella di configurazione:
-- `statusline-update.ask`: solo notifica; si aggiorna scrivendo a Claude "aggiornati la statusline";
+- `statusline-update.ask`: solo notifica; si aggiorna scrivendo a Claude "aggiornati la statusline", oppure il
+  comando `/statusline-update`;
 - `statusline-update.stop`: nessun controllo e nessuna notifica.
+
+**Skill `statusline-update`.** L'updater mantiene la skill personale `<cfgDir>\skills\statusline-update\SKILL.md`:
+la crea se manca e la rimette a posto se è cambiata, a ogni esecuzione. La sua descrizione è nel contesto di ogni
+sessione di Claude Code. Così, quando l'utente chiede di aggiornare la statusline (o scrive `/statusline-update`),
+Claude sa che deve lanciare `statusline-update.sh --apply` e come leggerne l'esito. Il testo di un hook `async` invece
+non arriva a Claude: per questo l'hook di avvio non stampa niente.
 
 Vincoli di design (già rispettati dagli script, non modificarli):
 - Solo colori ANSI bright (codici 9x), niente dim (SGR 2) e niente blu/rosso/magenta scuri: la statusline deve restare leggibile anche sullo sfondo blu di PowerShell classico.
@@ -433,11 +440,12 @@ rm -f "$HOME/.claude/statusline-state/update.installed" "$HOME/.claude/statuslin
 rm -rf "$TH"
 ```
 
-Poi, con la HOME vera (Test 7, l'updater installato; serve Internet):
+Poi, con la HOME vera (Test 7, l'updater installato; serve Internet; Test 8, la skill):
 
 ```bash
 bash '<cfgDir in slash avanti>/statusline-update.sh' --check
 cat '<cfgDir in slash avanti>/statusline-version'
+grep -n -e '^name:' -e 'statusline-update.sh" --apply' '<cfgDir in slash avanti>/skills/statusline-update/SKILL.md'
 ```
 
 ### Output atteso, byte per byte
@@ -478,6 +486,14 @@ setup=<S>
 skip=0
 ```
 
+Test 8 (`<CFG>` = la cartella di configurazione come la scrive Windows, es. `C:/Users/<utente>/.claude`; su Linux,
+WSL e macOS il percorso normale):
+
+```
+2:name: statusline-update
+15:   bash "<CFG>/statusline-update.sh" --apply
+```
+
 Criteri di accettazione:
 - Test 1: `exit=0`, **nessun output su stdout**, file `.lastcmd` con l'ora corrente
 - Test 1b: esattamente queste sette righe e nient'altro (l'hook non stampa mai nulla): `1 human: scrive`, `2 task-notification: ignora`, `3 peer: ignora`, `4 subagent: ignora`, `5 human cita agent_id: scrive`, `6 no transcript, tag: ignora`, `7 no transcript: scrive`. Ogni riga arriva in una frazione di secondo (le righe 6 e 7 non hanno transcript, quindi non aspettano)
@@ -487,6 +503,7 @@ Criteri di accettazione:
 - Test 5: match esatto delle quattro righe (`[23h59m]`, `[24h00m]`, `tomorrow` un minuto dopo l'ora attuale, poi la data di dopodomani). Non eseguirlo tra le 23:59 e mezzanotte (lì "ora + 24h01m" cade già dopodomani) né a cavallo di un cambio dell'ora legale (notte tra sabato e l'ultima domenica di marzo/ottobre): le righe attese cambiano, pur restando corretto lo script
 - Test 6: match esatto
 - Test 7: `--check` dice che la statusline è aggiornata alla versione appena installata; `statusline-version` ha la stessa versione e `skip=0`. Se invece risponde `Aggiornamento non riuscito: manifest non scaricabile…`, il computer non raggiunge `raw.githubusercontent.com` (rete, proxy, firewall): l'installazione è a posto, ma gli aggiornamenti automatici lì non arriveranno. Dillo all'utente
+- Test 8: le due righe, con il percorso dell'updater di questa macchina. Se il file manca, l'installazione del Passo 3 non è andata in fondo
 
 ## Passo 6. Pulizia e resoconto
 
@@ -496,7 +513,8 @@ Criteri di accettazione:
   - cosa è stato fatto: nuova installazione, migrazione o aggiornamento, e la versione;
   - i backup creati: `settings.json.bak-*` e `statusline-backup\`;
   - che gli aggiornamenti arrivano da soli. Con `statusline-update.ask` nella cartella di configurazione riceve solo
-    la notifica; con `statusline-update.stop` nessun controllo;
+    la notifica `↑v<N>`, e l'aggiornamento lo chiede scrivendo "aggiornati la statusline" o `/statusline-update`;
+    con `statusline-update.stop` nessun controllo;
   - quando serve un riavvio della sessione (vedi le Note);
   - che per 30 secondi in fondo alla statusline compare `| v<N> installed`.
 - **Ultimo comando, subito prima del resoconto:** rinnova la notifica `| v<N> installed`. Quella scritta al Passo 3
@@ -532,7 +550,7 @@ if ($bak) { Copy-Item $bak.FullName $sj -Force; "ripristinato $($bak.Name)" }
 foreach ($f in @('statusline-command.sh','statusline-lastcmd-hook.sh','statusline-update.sh','statusline-version','statusline-allowed-signers')) {
   Remove-Item (Join-Path $cfgDir $f) -ErrorAction SilentlyContinue
 }
-Remove-Item (Join-Path $cfgDir 'statusline-backup'), (Join-Path $cfgDir 'statusline-staging') -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $cfgDir 'statusline-backup'), (Join-Path $cfgDir 'statusline-staging'), (Join-Path $cfgDir 'skills\statusline-update') -Recurse -Force -ErrorAction SilentlyContinue
 # statusline-update.ask / .stop sono dell'utente: chiedi prima di toglierli
 
 # 3) rimuovi la cartella di stato
@@ -575,7 +593,7 @@ Gli script sono **gli stessi file**, byte per byte: nessuna variante per sistema
 - **settings.json**: stesse chiavi e stesse regole di merge del Passo 4, con percorso assoluto, es. `"bash /home/<utente>/.claude/statusline-command.sh"` su Linux e WSL o `"bash /Users/<utente>/.claude/statusline-command.sh"` su macOS (stessa cosa per i due hook). Valida il JSON dopo la modifica (`python3 -m json.tool settings.json`, oppure `plutil -lint settings.json` su macOS).
 - **Verifica**: i comandi del Passo 5 vanno eseguiti tali e quali in un terminale, con `CFG` uguale alla config dir; output atteso e criteri di accettazione identici.
 - **Passo 6**: stesso resoconto; l'ultimo comando è `bash "$cfg/statusline-update.sh" --notify-installed`.
-- **Disinstallazione**: ripristina il backup di settings.json (o togli le tre voci), rimuovi i tre script, `statusline-version`, `statusline-allowed-signers`, `statusline-backup/`, `statusline-staging/` e `~/.claude/statusline-state`.
+- **Disinstallazione**: ripristina il backup di settings.json (o togli le tre voci), rimuovi i tre script, `statusline-version`, `statusline-allowed-signers`, `statusline-backup/`, `statusline-staging/`, `skills/statusline-update/` e `~/.claude/statusline-state`.
 
 ---
 
@@ -592,7 +610,8 @@ Gli script sono **gli stessi file**, byte per byte: nessuna variante per sistema
 - Le percentuali `ctx`/`5h`/`7d`, l'effort e i token dipendono dai campi che la versione installata di Claude Code passa sullo stdin: se un campo manca, il segmento si degrada (`--`) o si omette da solo.
 - **Non modificare i colori**: sono scelti per essere leggibili sia su console nera sia su PowerShell con sfondo blu.
 - Il `find ... -mtime +2 -delete` che pulisce i file di stato vecchi resta l'unico processo esterno oltre ad awk, e costa ~18 ms. È voluto: sta comodamente nel budget.
-- **Updater: file e stato.** Nella cartella di configurazione: `statusline-update.sh`, `statusline-version` (versione e `setup` installati; `skip` = versione tolta con `--rollback`), `statusline-allowed-signers` (chiave pubblica delle release), `statusline-backup/` (versione precedente), `statusline-staging/` (release scaricate in attesa del setup). In `statusline-state/`: `update.last-check`, `update.lock`, `update.available`, `update.installed` e `update.log`, con l'esito dell'ultimo controllo: è il primo posto da guardare se un computer non si aggiorna.
+- **Updater: file e stato.** Nella cartella di configurazione: `statusline-update.sh`, `statusline-version` (versione e `setup` installati; `skip` = versione tolta con `--rollback`), `statusline-allowed-signers` (chiave pubblica delle release), `statusline-backup/` (versione precedente), `statusline-staging/` (release scaricate in attesa del setup), `skills/statusline-update/SKILL.md` (la skill che
+  dice a Claude come aggiornare: la scrive l'updater, non va modificata a mano). In `statusline-state/`: `update.last-check`, `update.lock`, `update.available`, `update.installed` e `update.log`, con l'esito dell'ultimo controllo: è il primo posto da guardare se un computer non si aggiorna.
 - **Updater: comandi.** `--check` (controlla e riferisce, non cambia niente), `--apply` (installa ciò che è disponibile), `--rollback` (torna alla versione precedente), `--install <cartella>` (usato dal Passo 3), `--notify-installed` (rimostra `| v<N> installed` per 30 secondi, usato alla fine del Passo 6). `--check` e `--apply` ignorano il limite dei 10 minuti e i file `.ask`/`.stop`.
 - **Updater: rete.** Scarica da `raw.githubusercontent.com` (niente API GitHub, niente limiti per IP). Un proxy si configura con le variabili `HTTPS_PROXY`/`https_proxy`: un proxy impostato solo nelle opzioni di Windows (PAC/WinINET) non viene visto, e lì gli aggiornamenti falliscono in silenzio.
 - **Updater: fiducia.** Un aggiornamento si installa solo se il manifest è firmato con la chiave fissata in `statusline-allowed-signers`. Questa procedura invece, lanciata dall'utente, si fida della chiave che arriva con la release e la fissa: è la regola della fiducia al primo uso.

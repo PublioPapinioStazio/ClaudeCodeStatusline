@@ -21,7 +21,8 @@ Crea un file vuoto `statusline-update.ask` nella cartella di Claude Code (`~/.cl
     Linux / macOS / WSL:     touch ~/.claude/statusline-update.ask
 
 Quando esce una nuova versione la statusline mostra `↑v<N>` (es. `↑v4`); per installarla scrivi in Claude
-"aggiornati la statusline". Cancella il file per tornare all'aggiornamento automatico.
+"aggiornati la statusline", oppure il comando `/statusline-update`. Cancella il file per tornare all'aggiornamento
+automatico.
 
 ## 4. Disattivare la ricerca degli aggiornamenti
 

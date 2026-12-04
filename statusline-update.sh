@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# statusline 2
+# statusline 3
 # Updater of the Claude Code status line (statusline-command.sh, the
 # UserPromptSubmit hook statusline-lastcmd-hook.sh and this file), from the
 # public repository https://github.com/PublioPapinioStazio/ClaudeCodeStatusline
@@ -8,8 +8,8 @@
 #               one check every CHECK_INTERVAL seconds per machine. A new
 #               version is installed by itself, unless the config dir holds
 #               statusline-update.ask (only announce it) or
-#               statusline-update.stop (no check at all). Prints one line of
-#               context for Claude while an update waits for the user.
+#               statusline-update.stop (no check at all). Prints nothing: the
+#               output of an async hook does not reach Claude.
 #   --check     check now and report; changes nothing
 #   --apply     check now and install what is available (asked by the user)
 #   --rollback  go back to the version saved before the last update; that
@@ -22,6 +22,11 @@
 #               show "v<N> installed" again, for 30 s from now: setup.md runs
 #               it as its last step, since the one written by --install
 #               expires while the procedure is still going on
+#
+# Every run (any mode, .stop included) also keeps the personal skill
+# <config dir>/skills/statusline-update/SKILL.md in place: its description is in
+# the context of every Claude Code session, so a request like "aggiornati la
+# statusline" (or /statusline-update) tells Claude to run --apply.
 #
 # Nothing is installed before the release is verified: signature of the
 # manifest (ssh-keygen -Y verify, public key pinned by setup.md), SHA-256 of
@@ -439,15 +444,50 @@ EOF
   return 0
 }
 
-# line of context for Claude (SessionStart stdout) while an update waits
-hook_context() {
-  local a v
-  read_first a "$AVAILABLE"
-  v=${a%% *}
-  is_uint "$v" || return 0
-  read_installed
-  if [ "$v" -le "$I_VERSION" ]; then rm -f "$AVAILABLE"; return 0; fi
-  printf '%s\n' "Statusline di Claude Code: è disponibile la versione $v (installata: $I_VERSION). Se l'utente chiede di aggiornare la statusline, esegui con bash (Git Bash su Windows): bash \"$SHOW_DIR/statusline-update.sh\" --apply e segui quello che stampa. Non aggiornarla se l'utente non lo chiede."
+# ensure_skill: the personal skill that tells Claude how to update the status
+# line. Written only when missing or different (local, no network); the path in
+# it is this updater's, as Windows shows it under Git Bash (pwd -W), else as is.
+ensure_skill() {
+  local dir="$CFG_DIR/skills/statusline-update" f text cur="" cfgw
+  f=$dir/SKILL.md
+  cfgw=$(cd "$CFG_DIR" 2>/dev/null && pwd -W 2>/dev/null) || cfgw=""
+  [ -n "$cfgw" ] || cfgw=$CFG_DIR
+  IFS= read -r -d '' text <<'SKILL'
+---
+name: statusline-update
+description: Aggiorna la statusline personalizzata di Claude Code. Usala quando l'utente scrive "aggiornati la statusline", "aggiorna la statusline", "installa l'aggiornamento della statusline", quando chiede cosa vuol dire la freccia ↑v<N> in fondo alla statusline, o se la statusline è aggiornata.
+---
+
+# Aggiornare la statusline
+
+La statusline personalizzata si aggiorna con il suo updater, `@CFG@/statusline-update.sh`.
+In fondo alla statusline `↑v<N>` vuol dire che la versione N è disponibile e aspetta l'utente;
+`v<N> installed`, per 30 secondi, che è appena stata installata.
+
+1. Esegui con bash (su Windows è Git Bash, lo strumento Bash di Claude Code):
+
+   ```
+   bash "@CFG@/statusline-update.sh" --apply
+   ```
+
+2. Riferisci all'utente l'esito, secondo quello che il comando stampa:
+   - `Installata la versione N ...`: fatto; per 30 secondi la statusline mostra `| vN installed`.
+   - `La statusline è aggiornata: versione N.`: non c'era niente da installare.
+   - `La versione N cambia la configurazione di Claude Code ...`: leggi per intero il file `setup.md`
+     della cartella indicata e segui quella procedura, con `RELEASE_DIR` uguale a quella cartella.
+   - `Aggiornamento non riuscito: ...`: riferisci il motivo all'utente.
+
+Solo se l'utente lo chiede, lo stesso updater ha anche:
+- `--check`: dice se c'è una versione nuova, senza installare niente;
+- `--rollback`: torna alla versione installata prima dell'ultimo aggiornamento.
+
+Non copiare e non modificare a mano gli script della statusline (`statusline-*.sh`) né `settings.json`.
+SKILL
+  text=${text//@CFG@/"$cfgw"}
+  [ -f "$f" ] && cur=$(<"$f")
+  [ "$cur" = "${text%$'\n'}" ] && return 0
+  mkdir -p "$dir" 2>/dev/null || return 1
+  printf '%s' "$text" > "$f.new.$$" && mv -f "$f.new.$$" "$f"
 }
 
 main() {
@@ -475,6 +515,9 @@ main() {
   mkdir -p "$STATE_DIR" 2>/dev/null
   trap cleanup EXIT
   trap 'exit 1' HUP INT TERM
+  # the skill points at the installed updater: only once there is one (a first
+  # install writes it after --install succeeds)
+  [ -f "$CFG_DIR/statusline-update.sh" ] && ensure_skill 2>/dev/null
 
   case $MODE in
     --hook)
@@ -488,7 +531,6 @@ main() {
         fi
         cleanup
       fi
-      hook_context
       return 0
       ;;
     --rollback)
@@ -510,6 +552,7 @@ main() {
         note "errore: $ERR"
         return 1
       fi
+      ensure_skill 2>/dev/null
       return 0
       ;;
     *)

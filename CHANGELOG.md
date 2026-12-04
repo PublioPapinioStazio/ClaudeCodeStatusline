@@ -4,6 +4,13 @@ Una versione per ogni tag `v<N>` del repository. Le versioni segnate **setup** c
 Claude Code (`settings.json`): l'updater non le installa da solo, le annuncia (`↑v<N>`) e si installano scrivendo
 a Claude "aggiornati la statusline".
 
+## 3
+
+- Nuova skill personale `statusline-update`, installata e tenuta a posto dall'updater: in ogni sessione Claude sa
+  come aggiornare la statusline quando glielo chiedi ("aggiornati la statusline") o con il comando
+  `/statusline-update`. Sui PC che si aggiornano da soli compare all'avvio di sessione successivo.
+- Tolto il messaggio per Claude che l'hook di avvio stampava: da un hook asincrono non arrivava.
+
 ## 2
 
 - Dopo un'installazione o una riparazione con `install.md`, la notifica `| v<N> installed` compare alla fine
