@@ -1,0 +1,28 @@
+# IDE / editor
+.idea/
+.vscode/
+*.swp
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# file locali, backup e crash dump
+*.bak
+*.bak-*
+*.tmp
+*.stackdump
+.env
+.env.*
+
+# collegamenti di Windows, di comodo e solo locali (es. "--- FIRMA RELEASE.lnk")
+*.lnk
+
+# chiavi private: qui va solo la chiave pubblica (allowed_signers)
+statusline-release
+*.pem
+*.key
+id_*
+!*.pub
